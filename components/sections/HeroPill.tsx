@@ -1,9 +1,31 @@
 "use client";
 
 import Image from "next/image";
-import { motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import {
+  cubicBezier,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useTransform,
+} from "framer-motion";
+import { useEffect, useRef } from "react";
+import { useUncovered } from "./useUncovered";
 import { clsx } from "clsx";
+
+/** Where the pill starts, in Figma frame px (the navbar line, near the top). */
+const DROP_START_Y = 40;
+/** Fall distance on the responsive (px) layout. */
+const RESPONSIVE_DROP_PX = 320;
+/** Time the pill takes to fall, flip and settle. */
+const DROP_SECONDS = 3.6;
+/** Soft ease-out with a small overshoot (the settle). Not front-loaded. */
+const DROP_EASE = cubicBezier(0.4, 0.3, 0.3, 1.12);
+const REDUCED_EASE = cubicBezier(0, 0, 0.58, 1);
+/** Longest time step one frame may advance. Keeps a slow frame (hydration,
+ *  heavy page) from skipping the animation. */
+const MAX_STEP = 1 / 30;
+/** Full flips while falling (1 = one 360deg turn). */
+const SPIN_TURNS = 1;
 
 /**
  * The two floating pills that flank the name — Figma nodes 1:27 and 1:29.
@@ -21,8 +43,11 @@ import { clsx } from "clsx";
  * Framer's hands (Framer writes `transform` inline, so a Tailwind
  * `-translate-x-1/2` on the same element would be overwritten).
  *
- * The gentle float is this project's own motion (the file carries no
- * prototype), kept small enough to read as buoyancy.
+ * Motion: each pill drops in from the top (navbar line), flipping end over
+ * end as it falls, then eases to a stop with a small bounce and settles at
+ * its Figma position and rotation. One `progress` value (0 -> 1) drives
+ * y, rotation and opacity, so they always stay in sync. `delay` staggers the
+ * two pills. With prefers-reduced-motion the pill just sits in place.
  */
 export default function HeroPill({
   label,
@@ -34,6 +59,7 @@ export default function HeroPill({
   centerY,
   widthPx,
   responsive = false,
+  spinDirection = 1,
 }: {
   label: string;
   rotate: number;
@@ -44,11 +70,94 @@ export default function HeroPill({
   centerY?: number;
   widthPx?: number;
   responsive?: boolean;
+  /** 1 = clockwise flip, -1 = counter-clockwise. */
+  spinDirection?: 1 | -1;
 }) {
-  const prefersReducedMotion = usePrefersReducedMotion();
+  const reduced = useReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  // Wait until the hero is really visible (not hidden under a loader).
+  const visible = useUncovered(ref);
+
+  // 0 = up at the navbar, 1 = settled. Ease overshoots slightly past 1 so the
+  // pill dips a touch below its spot and swings back (the "settle").
+  const progress = useMotionValue(0);
+
+  // Reduced motion: no flip and no bounce, only a short, calm drop + fade, so
+  // the entrance is still visible (it never fully switches off).
+  useEffect(() => {
+    let raf = 0;
+    const duration = reduced ? 0.9 : DROP_SECONDS;
+    const ease = reduced ? REDUCED_EASE : DROP_EASE;
+
+    // Hand-driven timeline instead of animate(): time advances by at most
+    // MAX_STEP per frame, so a blocked main thread on page load can no longer
+    // swallow the animation before the first paint.
+    const play = () => {
+      cancelAnimationFrame(raf);
+      progress.set(0);
+      let elapsed = 0;
+      let last = 0;
+      const tick = (now: number) => {
+        if (!last) last = now;
+        elapsed += Math.min((now - last) / 1000, MAX_STEP);
+        last = now;
+        const t = (elapsed - delay) / duration;
+        if (t >= 1) {
+          progress.set(1);
+          return;
+        }
+        progress.set(t <= 0 ? 0 : ease(t));
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    };
+
+    // Start only once the hero is visible (loader gone) and painted.
+    let startRaf = 0;
+    if (visible) {
+      startRaf = requestAnimationFrame(() => {
+        startRaf = requestAnimationFrame(play);
+      });
+    }
+
+    // DEBUG helper: type `__replayPills()` in the browser console to replay
+    // the drop without reloading. Safe to delete once you are happy.
+    const w = window as unknown as {
+      __pillReplays?: Set<() => void>;
+      __replayPills?: () => void;
+    };
+    const replays = (w.__pillReplays ??= new Set());
+    replays.add(play);
+    w.__replayPills = () => replays.forEach((fn) => fn());
+
+    return () => {
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(startRaf);
+      replays.delete(play);
+    };
+  }, [reduced, delay, progress, visible]);
+
+  const dropScale = reduced ? 0.25 : 1;
+  const turns = reduced ? 0 : SPIN_TURNS;
+  const dropFrame =
+    Math.max((centerY ?? DROP_START_Y) - DROP_START_Y, 0) * dropScale;
+  const y = useTransform(progress, (p) =>
+    responsive
+      ? `${-RESPONSIVE_DROP_PX * dropScale * (1 - p)}px`
+      : `calc(${-dropFrame * (1 - p)} * var(--fig))`,
+  );
+  // Only the EXTRA flip lives here; the pill's own tilt stays static on the
+  // inner [data-hero-pill] element, so nothing that targets data-hero-pill
+  // (CSS keyframes, GSAP, ...) can fight with the drop animation.
+  const spin = useTransform(
+    progress,
+    (p) => spinDirection * 360 * turns * (1 - p),
+  );
+  const opacity = useTransform(progress, [0, 0.12], [0, 1], { clamp: true });
 
   const pill = (
-    <motion.div data-hero-pill style={{ rotate }}>
+    <motion.div ref={ref} style={{ y, rotate: spin, opacity }}>
+     <div data-hero-pill style={{ rotate: `${rotate}deg` }}>
       <div
         className={clsx(
           "relative grid place-items-center overflow-hidden rounded-[var(--radius-pill)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] glow-shadow",
@@ -113,6 +222,7 @@ export default function HeroPill({
           {label}
         </span>
       </div>
+     </div>
     </motion.div>
   );
 
@@ -129,16 +239,4 @@ export default function HeroPill({
       {pill}
     </div>
   );
-}
-
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReduced(mq.matches);
-    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return reduced;
 }

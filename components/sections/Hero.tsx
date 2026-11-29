@@ -1,5 +1,8 @@
 import Image from "next/image";
 import HeroPill from "@/components/sections/HeroPill";
+import RollingGhostWord from "@/components/sections/RollingGhostWord";
+import RollingGhostText from "@/components/sections/RollingGhostText";
+import DropIn from "@/components/sections/DropIn";
 import type { HeroContent } from "@/types/content";
 
 /**
@@ -50,9 +53,12 @@ export default function Hero({ content }: { content: HeroContent }) {
 
         {/* UI/UX / DESIGNER ghost type — behind the character */}
         {content.taglineTop && (
-          <span className="hero-m-ghost hero-m-ghost--product">
-            {content.taglineTop}
-          </span>
+          <RollingGhostText
+            className="hero-m-ghost hero-m-ghost--product"
+            // Add `shiftLeft: <hero-u>` to a word to nudge it left if the
+            // wider "PRODUCT" sits too close to the portrait.
+            words={[{ text: "PRODUCT" }, { text: content.taglineTop }]}
+          />
         )}
         {content.taglineBottom && (
           <span className="hero-m-ghost hero-m-ghost--designer">
@@ -82,22 +88,24 @@ export default function Hero({ content }: { content: HeroContent }) {
         )}
 
         {/* "Hello, My Name Is" — dashed pill, rotated 15deg */}
-        <div
+        <DropIn
           className="hero-m-pill hero-m-pill--hello"
           style={{ transform: "rotate(15deg)" }}
+          delay={0.5}
         >
           <div className="hero-m-pill-body">
             <span className="hero-m-pill-label">
               {content.badgeText || "Hello, My Name Is"}
             </span>
           </div>
-        </div>
+        </DropIn>
 
         {/* "Open to Work" — dashed pill + green status dot, rotated 17deg */}
         {content.statusActive && (
-          <div
+          <DropIn
             className="hero-m-pill hero-m-pill--status"
             style={{ transform: "rotate(17deg)" }}
+            delay={0.65}
           >
             <div className="hero-m-pill-body hero-m-pill-body--status">
               <span className="hero-m-dot-wrap">
@@ -108,7 +116,7 @@ export default function Hero({ content }: { content: HeroContent }) {
                 {content.statusText || "Open to Work"}
               </span>
             </div>
-          </div>
+          </DropIn>
         )}
       </div>
 
@@ -148,11 +156,19 @@ export default function Hero({ content }: { content: HeroContent }) {
           }}
         />
 
-        {/* 1:22 / 1:23 — ghost type. "UI/UX" is much narrower than the old
-            "PRODUCT", so its centre is nudged towards the character to keep
-            the word hugging the image the way the design does. */}
+        {/* 1:22 / 1:23 — ghost type. The left word rolls between "PRODUCT" and
+            taglineTop ("UI/UX"), right-aligned so both hug the character. */}
         {content.taglineTop && (
-          <GhostWord word={content.taglineTop} centerX={704} widthPx={486} />
+          <RollingGhostWord
+            words={[
+              // Original placement: centred in the 486px box.
+              { text: "PRODUCT", align: "center" },
+              // Right-aligned to the portrait, nudged left.
+              { text: content.taglineTop, align: "end", shiftLeft: 140 },
+            ]}
+            centerX={704}
+            widthPx={486}
+          />
         )}
         {content.taglineBottom && (
           <GhostWord
