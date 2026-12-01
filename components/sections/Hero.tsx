@@ -108,7 +108,7 @@ export default function Hero({ content }: { content: HeroContent }) {
           <DropIn
             className="hero-m-pill hero-m-pill--status"
             style={{ transform: "rotate(17deg)" }}
-            delay={0.65}
+            delay={0.5}
           >
             <div className="hero-m-pill-body hero-m-pill-body--status">
               <span className="hero-m-dot-wrap">
@@ -247,7 +247,7 @@ export default function Hero({ content }: { content: HeroContent }) {
             rotate={17.33}
             variant="dashed"
             withStatusDot
-            delay={0.65}
+            delay={0.5}
           />
         )}
       </div>

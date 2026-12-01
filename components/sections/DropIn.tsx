@@ -12,14 +12,17 @@ import { useUncovered } from "./useUncovered";
  * so layout and CSS classes are untouched. The motion is written onto the
  * element with the individual CSS properties `translate` and `rotate`, which
  * stack on top of the element's own `transform: rotate(...)` instead of
- * replacing it. When the animation ends they are cleared, leaving the element
- * exactly where the CSS put it.
+ * replacing it. After the drop settles it holds briefly, then replays from the
+ * start point continuously; with reduced motion it runs once and the styles
+ * are cleared, leaving the element exactly where the CSS put it.
  *
  * The drop distance is measured from the element's real position up to the top
  * edge of the hero, so it works at any phone / tablet size.
  */
 
-const DROP_SECONDS = 3.6;
+const DROP_SECONDS = 4.5;
+/** Beat at the settled position before the same drop starts again. */
+const SETTLE_HOLD_SECONDS = 0.8;
 const SPIN_TURNS = 1;
 const DROP_EASE = cubicBezier(0.4, 0.3, 0.3, 1.12);
 const REDUCED_EASE = cubicBezier(0, 0, 0.58, 1);
@@ -68,14 +71,18 @@ export default function DropIn({
         if (!last) last = now;
         elapsed += Math.min((now - last) / 1000, MAX_STEP);
         last = now;
+        // Loop: settle, hold for a beat, then replay from the start point.
+        if (!reduced && elapsed >= delay + duration + SETTLE_HOLD_SECONDS) {
+          elapsed = 0;
+        }
         const t = (elapsed - delay) / duration;
-        if (t >= 1) {
+        if (reduced && t >= 1) {
           el.style.translate = "";
           el.style.rotate = "";
           el.style.opacity = "1";
           return;
         }
-        const p = t <= 0 ? 0 : ease(t);
+        const p = t <= 0 ? 0 : ease(Math.min(t, 1));
         el.style.translate = `0 ${-dropPx * (1 - p)}px`;
         el.style.rotate = `${spinDirection * 360 * turns * (1 - p)}deg`;
         el.style.opacity = String(Math.min(p / 0.12, 1));

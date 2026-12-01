@@ -17,7 +17,9 @@ const DROP_START_Y = 40;
 /** Fall distance on the responsive (px) layout. */
 const RESPONSIVE_DROP_PX = 320;
 /** Time the pill takes to fall, flip and settle. */
-const DROP_SECONDS = 3.6;
+const DROP_SECONDS = 4.5;
+/** Beat at the settled position before the same drop starts again. */
+const SETTLE_HOLD_SECONDS = 0.8;
 /** Soft ease-out with a small overshoot (the settle). Not front-loaded. */
 const DROP_EASE = cubicBezier(0.4, 0.3, 0.3, 1.12);
 const REDUCED_EASE = cubicBezier(0, 0, 0.58, 1);
@@ -45,9 +47,11 @@ const SPIN_TURNS = 1;
  *
  * Motion: each pill drops in from the top (navbar line), flipping end over
  * end as it falls, then eases to a stop with a small bounce and settles at
- * its Figma position and rotation. One `progress` value (0 -> 1) drives
- * y, rotation and opacity, so they always stay in sync. `delay` staggers the
- * two pills. With prefers-reduced-motion the pill just sits in place.
+ * its Figma position and rotation, holds briefly, then resets to the start and
+ * drops again — continuously. One `progress` value (0 -> 1) drives y, rotation
+ * and opacity, so they always stay in sync. Both pills use the same `delay`,
+ * so they land together on every cycle. With prefers-reduced-motion the pill
+ * drops once and sits still.
  */
 export default function HeroPill({
   label,
@@ -101,12 +105,16 @@ export default function HeroPill({
         if (!last) last = now;
         elapsed += Math.min((now - last) / 1000, MAX_STEP);
         last = now;
+        // Loop: settle, hold for a beat, then replay from the start point.
+        if (!reduced && elapsed >= delay + duration + SETTLE_HOLD_SECONDS) {
+          elapsed = 0;
+        }
         const t = (elapsed - delay) / duration;
-        if (t >= 1) {
+        if (reduced && t >= 1) {
           progress.set(1);
           return;
         }
-        progress.set(t <= 0 ? 0 : ease(t));
+        progress.set(t <= 0 ? 0 : ease(Math.min(t, 1)));
         raf = requestAnimationFrame(tick);
       };
       raf = requestAnimationFrame(tick);
