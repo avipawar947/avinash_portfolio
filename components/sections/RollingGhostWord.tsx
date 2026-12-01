@@ -8,9 +8,9 @@ import { useUncovered } from "./useUncovered";
  * Ghost word that rolls between several words ("PRODUCT" <-> "UI / UX").
  *
  * Same look as GhostWord in Hero.tsx (100px SF Pro Bold, +2 tracking, 20%
- * opacity), but the word sits in a clipped, fixed-size box. On every tick the
- * old word slides up and out while the new one slides up from below, so mid
- * transition both are half visible, one under the other.
+ * opacity), but the word sits in a fixed-size box that clips only vertically.
+ * On every tick the old word slides up and out while the new one slides up from
+ * below, so mid transition both are half visible, one under the other.
  *
  * Words are right-aligned: the right edge stays glued to the portrait, which
  * matches the reference video (the shorter "UI / UX" hugs the character).
@@ -58,7 +58,7 @@ export default function RollingGhostWord({
     <span
       ref={ref}
       aria-hidden="true"
-      className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden font-display font-bold whitespace-nowrap opacity-20"
+      className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 font-display font-bold whitespace-nowrap opacity-20"
       style={{
         left: `calc(${centerX} * var(--fig))`,
         marginTop: "calc(126 * var(--fig))",
@@ -67,6 +67,9 @@ export default function RollingGhostWord({
         fontSize: "calc(100 * var(--fig))",
         letterSpacing: "calc(2 * var(--fig))",
         color: "var(--color-text-ghost)",
+        // Clip the roll vertically, but let wider fallback fonts bleed sideways
+        // so the last letter of "PRODUCT" is never cut off.
+        clipPath: "inset(0 -100px)",
       }}
     >
       <AnimatePresence initial={false}>

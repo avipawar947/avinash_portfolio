@@ -55,9 +55,12 @@ export default function Hero({ content }: { content: HeroContent }) {
         {content.taglineTop && (
           <RollingGhostText
             className="hero-m-ghost hero-m-ghost--product"
-            // Add `shiftLeft: <hero-u>` to a word to nudge it left if the
-            // wider "PRODUCT" sits too close to the portrait.
-            words={[{ text: "PRODUCT" }, { text: content.taglineTop }]}
+            // Wider "PRODUCT" would tuck its last letter behind the portrait;
+            // nudge only that word left (in --hero-u units).
+            words={[
+              { text: "PRODUCT", shiftLeft: 20 },
+              { text: content.taglineTop },
+            ]}
           />
         )}
         {content.taglineBottom && (
@@ -161,8 +164,8 @@ export default function Hero({ content }: { content: HeroContent }) {
         {content.taglineTop && (
           <RollingGhostWord
             words={[
-              // Original placement: centred in the 486px box.
-              { text: "PRODUCT", align: "center" },
+              // Centred, then nudged left so the portrait doesn't cover the T.
+              { text: "PRODUCT", align: "center", shiftLeft: 160 },
               // Right-aligned to the portrait, nudged left.
               { text: content.taglineTop, align: "end", shiftLeft: 140 },
             ]}

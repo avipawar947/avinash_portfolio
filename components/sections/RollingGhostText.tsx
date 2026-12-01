@@ -57,7 +57,11 @@ export default function RollingGhostText({
       ref={ref}
       aria-hidden="true"
       className={className}
-      style={{ overflow: "hidden" }}
+      style={{
+        // Clip the roll vertically, but let wider fallback fonts bleed sideways
+        // so the last letter of "PRODUCT" is never cut off.
+        clipPath: "inset(0 -100px)",
+      }}
     >
       <AnimatePresence initial={false} mode="popLayout">
         <motion.span
